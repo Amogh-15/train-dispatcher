@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Station Master</title>
+<!-- SVG Favicon for the browser tab -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚉</text></svg>">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Oswald:wght@400;600;700&family=Rajdhani:wght@400;600;700&display=swap');
+:root{
+  --bg:#07101f; --panel:#0c1628; --panel2:#0f1e36; --border:#1a3460;
+  --trk:#1e3560; --lit:#4a9eff; --dn:#e07020;
+  --green:#00ff88; --red:#ff3040; --yellow:#ffcc00; --amber:#ff8800;
+  --white:#ddeeff; --dim:#3a5070; --accent:#00d4ff;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--white);font-family:'Rajdhani',sans-serif;height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+
+/* ── LOGIN SCREEN ── */
+#login-screen {
+  position: fixed; top:0; left:0; width:100%; height:100%;
+  background: rgba(7, 16, 31, 0.95); z-index: 1000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  backdrop-filter: blur(5px);
+}
+.login-box {
+  background: var(--panel); border: 2px solid var(--accent); padding: 30px;
+  border-radius: 8px; width: 450px; text-align: center;
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+}
+.login-box h1 { font-family: 'Oswald', sans-serif; color: var(--accent); margin-bottom: 20px; letter-spacing: 2px;}
+.rules { 
+  text-align: left; font-size: 0.85rem; color: var(--white); margin-bottom: 20px; 
+  line-height: 1.5; background: var(--panel2); padding: 15px; border-radius: 4px; border: 1px solid var(--border);
+}
+.rules ul { padding-left: 20px; margin-top: 5px;}
+.rules li { margin-bottom: 8px; }
+input[type="text"] {
+  width: 100%; padding: 12px; margin-bottom: 20px; background: #050d18;
+  border: 1px solid var(--dim); color: var(--white); font-family: 'Share Tech Mono', monospace; font-size: 1rem;
+  border-radius: 4px;
+}
+input[type="text"]:focus { outline: none; border-color: var(--accent); }
+.start-btn {
+  background: var(--green); color: #000; font-family: 'Oswald', sans-serif; font-size: 1.2rem;
+  padding: 12px 20px; border: none; border-radius: 4px; cursor: pointer; width: 100%; transition: 0.2s; letter-spacing: 1px;
+}
+.start-btn:hover { background: #00cc6a; transform: scale(1.02); }
+
+/* ── TOP BAR ── */
+#topbar{background:var(--panel);border-bottom:2px solid var(--border);display:flex;align-items:center;padding:5px 14px;gap:12px;height:46px;flex-shrink:0;}
+#topbar h1{font-family:'Oswald',sans-serif;font-size:1.1rem;letter-spacing:3px;color:var(--accent);white-space:nowrap;}
+#clock{font-family:'Share Tech Mono',monospace;font-size:1.4rem;color:var(--green);background:#000;padding:2px 10px;border:1px solid var(--green);border-radius:3px;min-width:72px;text-align:center;}
+.stat{background:var(--panel2);border:1px solid var(--border);border-radius:3px;padding:2px 8px;font-size:0.72rem;color:var(--dim);display:flex;flex-direction:column;align-items:center;line-height:1.2;}
+.stat span{color:var(--white);font-weight:700;font-size:0.9rem;}
+#score-v{color:var(--green);}
+#hi-v{color:var(--accent);}
+.tbtn{background:var(--panel2);border:1px solid;font-family:'Rajdhani',sans-serif;font-size:0.82rem;font-weight:600;padding:3px 11px;border-radius:3px;cursor:pointer;letter-spacing:1px;transition:background .15s;}
+
+#time-spd-btn {margin-left:auto; border-color:var(--yellow); color:var(--yellow);}
+#time-spd-btn:hover {background:#1a1200;}
+#train-spd-btn {border-color:var(--accent); color:var(--accent);}
+#train-spd-btn:hover {background:#0a1c30;}
+#pause-btn{border-color:var(--red);color:var(--red);}
+#pause-btn:hover{background:#2a0a0a;}
+
+/* ── LAYOUT ── */
+#main{display:flex;flex:1;overflow:hidden;}
+
+/* ── TIMETABLE ── */
+#tt-panel{width:220px;background:var(--panel);border-right:2px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;}
+.ptitle{background:var(--panel2);border-bottom:1px solid var(--border);padding:5px 10px;font-family:'Oswald',sans-serif;font-size:0.78rem;letter-spacing:2px;color:var(--accent);}
+#tt-list{overflow-y:auto;flex:1;}
+.ttr{padding:5px 8px;border-bottom:1px solid #111e35;font-size:0.73rem;display:flex;flex-direction:column;gap:1px;transition:background .2s;}
+.ttr.active{background:#0c1e35;}
+.ttr.waiting{background:#1a1300;}
+.ttr.passed{opacity:.38;}
+.tt-time{font-family:'Share Tech Mono',monospace;color:var(--yellow);font-size:0.8rem;}
+.tt-name{color:var(--white);font-weight:700;font-size:0.8rem;}
+.tt-meta{color:var(--dim);font-size:0.68rem;}
+.tp{color:var(--green);}.te{color:var(--accent);}.tf{color:var(--amber);}
+
+/* ── TRACK SVG ── */
+#track-area{flex:1;position:relative;overflow:hidden;background:#050d18;}
+#svg{width:100%;height:100%;}
+
+/* ── RIGHT PANEL ── */
+#right{width:192px;background:var(--panel);border-left:2px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;}
+#sw-section{border-bottom:2px solid var(--border);}
+.sw-row{padding:6px 9px;border-bottom:1px solid #111e35;display:flex;flex-direction:column;gap:3px;}
+.sw-lbl{font-size:0.72rem;font-weight:700;letter-spacing:1px;color:var(--dim);}
+.sw-btns{display:flex;gap:3px;}
+.swb{flex:1;padding:3px 0;border-radius:3px;border:1px solid;cursor:pointer;font-size:0.68rem;font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:1px;text-align:center;transition:all .15s;user-select:none;}
+.swb.m{border-color:var(--lit);color:var(--lit);}
+.swb.m.on{background:var(--lit);color:#000;}
+.swb.p{border-color:var(--yellow);color:var(--yellow);}
+.swb.p.on{background:var(--yellow);color:#000;}
+.swb.locked{opacity:.4;pointer-events:none;}
+#sig-section{flex:1;overflow-y:auto;}
+.sig-row{display:flex;align-items:center;padding:5px 9px;border-bottom:1px solid #111e35;gap:6px;cursor:default;}
+.sig-row.clickable{cursor:pointer;}
+.sig-row.clickable:hover{background:#0d1e30;}
+.slamp{width:11px;height:11px;border-radius:50%;flex-shrink:0;}
+.sg{background:var(--green);box-shadow:0 0 6px var(--green);}
+.sr{background:var(--red);box-shadow:0 0 6px var(--red);}
+.sy{background:var(--yellow);box-shadow:0 0 6px var(--yellow);}
+.sig-row strong{font-size:0.73rem;min-width:26px;}
+.sig-row span{color:var(--dim);font-size:0.67rem;flex:1;}
+
+/* ── LOG ── */
+#log{height:98px;background:#040c16;border-top:2px solid var(--border);overflow-y:auto;padding:3px 8px;font-family:'Share Tech Mono',monospace;font-size:0.64rem;flex-shrink:0;}
+.ll{padding:1px 0;border-bottom:1px solid #0a1525;}
+.ll.ok{color:var(--green);}.ll.warn{color:var(--amber);}.ll.err{color:var(--red);}.ll.info{color:var(--accent);}.ll.dim{color:var(--dim);}
+
+/* ── OVERLAYS ── */
+#alert-ovl{display:none;position:absolute;inset:0;pointer-events:none;z-index:10;animation:ap .5s infinite alternate;}
+@keyframes ap{from{background:rgba(255,40,20,.05)}to{background:rgba(255,40,20,.18)}}
+#crash-banner{display:none;position:absolute;top:36%;left:50%;transform:translate(-50%,-50%);background:#cc0000;color:#fff;font-family:'Oswald',sans-serif;font-size:1.6rem;letter-spacing:4px;padding:12px 32px;border-radius:5px;z-index:35;text-align:center;box-shadow:0 0 50px #ff2200;}
+#help-tip{position:absolute;bottom:108px;right:196px;background:#0c1e35;border:1px solid var(--accent);border-radius:4px;padding:7px 11px;font-size:0.72rem;color:var(--white);line-height:1.7;pointer-events:none;z-index:5;}
+
+@keyframes platWarn{0%,100%{stroke:#ff8800;fill:#1a0e00;}50%{stroke:#ff3300;fill:#250c00;}}
+@keyframes smokeRise{0%{transform:translateY(0) scale(1);opacity:.5}100%{transform:translateY(-30px) scale(1.8);opacity:0}}
+
+::-webkit-scrollbar{width:3px;}::-webkit-scrollbar-track{background:#070d18;}::-webkit-scrollbar-thumb{background:var(--border);}
+</style>
+</head>
+<body>
+
+<!-- LOGIN / START SCREEN -->
+<div id="login-screen">
+  <div class="login-box">
+    <h1>🚉 STATION MASTER</h1>
+    <div class="rules">
+      <strong>RULES & REGULATIONS:</strong>
+      <ul>
+        <li>Set your track switches (SW-A, B, C, D) <b>before</b> clicking an entry signal to release a train.</li>
+        <li>Express trains pass through without stopping. Local and Freight trains must halt at platforms.</li>
+        <li>Never route a train onto an occupied track. Ensure the path is clear!</li>
+        <li>Watch the timetable to anticipate incoming traffic.</li>
+      </ul>
+    </div>
+    <input type="text" id="player-name" placeholder="Enter your name, Dispatcher" autocomplete="off">
+    <button class="start-btn" id="start-game-btn">START SHIFT</button>
+  </div>
+</div>
+
+<div id="topbar">
+  <h1>🚉 STATION MASTER</h1>
+  <div id="clock">06:00</div>
+  <div class="stat">Score<span id="score-v">0</span></div>
+  <div class="stat">Best<span id="hi-v">0</span></div>
+  <div class="stat">On-Time<span id="ot-v">0</span></div>
+  <div class="stat">Delayed<span id="dl-v">0</span></div>
+  <div class="stat">Cleared<span id="cl-v">0</span></div>
+  
+  <button class="tbtn" id="time-spd-btn">⏱ Time: 1×</button>
+  <button class="tbtn" id="train-spd-btn">🚆 Train: 1×</button>
+  <button class="tbtn" id="pause-btn">⏸ Pause</button>
+</div>
+
+<div id="main">
+<div id="tt-panel">
+  <div class="ptitle">📋 TIMETABLE</div>
+  <div id="tt-list"></div>
+</div>
+
+<div id="track-area">
+<svg id="svg" viewBox="0 0 960 510" preserveAspectRatio="xMidYMid meet">
+<defs>
+  <filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="glow2"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="fireglow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <pattern id="slp1" x="0" y="123" width="22" height="14" patternUnits="userSpaceOnUse">
+    <rect width="22" height="14" fill="#090f1e"/>
+    <rect x="1" y="3" width="20" height="8" fill="#111d2e" rx="1"/>
+  </pattern>
+  <pattern id="slp2" x="0" y="363" width="22" height="14" patternUnits="userSpaceOnUse">
+    <rect width="22" height="14" fill="#090f1e"/>
+    <rect x="1" y="3" width="20" height="8" fill="#111d2e" rx="1"/>
+  </pattern>
+  <pattern id="slpPF" x="0" y="0" width="18" height="12" patternUnits="userSpaceOnUse">
+    <rect width="18" height="12" fill="#090f1e"/>
+    <rect x="1" y="2" width="16" height="8" fill="#0e1a2a" rx="1"/>
+  </pattern>
+</defs>
+
+<rect x="0" y="0" width="960" height="22" fill="#050c18"/>
+<text x="10" y="15" fill="var(--lit)" font-family="Oswald" font-size="11" letter-spacing="1">▶ UP LINE (ML1) — Left to Right</text>
+<text x="960" y="15" text-anchor="end" fill="var(--dn)" font-family="Oswald" font-size="11" letter-spacing="1">◀ DN LINE (ML2) — Right to Left</text>
+
+<rect x="0" y="123" width="960" height="14" fill="url(#slp1)"/>
+<rect x="0" y="363" width="960" height="14" fill="url(#slp2)"/>
+
+<line x1="0" y1="126" x2="960" y2="126" stroke="#1e3560" stroke-width="3" id="ml1-ra"/>
+<line x1="0" y1="134" x2="960" y2="134" stroke="#1e3560" stroke-width="3" id="ml1-rb"/>
+
+<line x1="0" y1="366" x2="960" y2="366" stroke="#1e3560" stroke-width="3" id="ml2-ra"/>
+<line x1="0" y1="374" x2="960" y2="374" stroke="#1e3560" stroke-width="3" id="ml2-rb"/>
+
+<path id="p-ml1-thru" d="M290,126 L650,126 M290,134 L650,134" stroke="#1e3560" stroke-width="3" fill="none"/>
+<path id="p-ml1-pf4" d="M290,130 Q315,80 355,72 L605,72 Q640,72 660,130" stroke="#162a4a" stroke-width="3" fill="none"/>
+<path id="p-ml1-pf3" d="M290,130 Q315,170 355,195 L605,195 Q640,195 660,130" stroke="#162a4a" stroke-width="3" fill="none"/>
+<path id="p-ml2-thru" d="M290,366 L650,366 M290,374 L650,374" stroke="#1e3560" stroke-width="3" fill="none"/>
+<path id="p-ml2-pf2" d="M650,370 Q635,330 600,305 L360,305 Q325,305 300,370" stroke="#162a4a" stroke-width="3" fill="none"/>
+<path id="p-ml2-pf1" d="M650,370 Q640,420 605,428 L355,428 Q320,428 300,370" stroke="#162a4a" stroke-width="3" fill="none"/>
+
+<rect x="330" y="47" width="300" height="48" rx="5" fill="#070e1e" stroke="#1a3460" stroke-width="2" id="pf4-box"/>
+<rect x="330" y="91" width="300" height="8" fill="url(#slpPF)"/>
+<text x="480" y="78" text-anchor="middle" fill="#ffcc00" font-family="Oswald" font-size="17" letter-spacing="3" id="pf4-lbl">PF 4</text>
+<text x="480" y="90" text-anchor="middle" fill="#1e3060" font-family="Share Tech Mono" font-size="8" id="pf4-status">VACANT</text>
+
+<rect x="330" y="172" width="300" height="46" rx="5" fill="#070e1e" stroke="#1a3460" stroke-width="2" id="pf3-box"/>
+<rect x="330" y="214" width="300" height="8" fill="url(#slpPF)"/>
+<text x="480" y="200" text-anchor="middle" fill="#ffcc00" font-family="Oswald" font-size="17" letter-spacing="3" id="pf3-lbl">PF 3</text>
+<text x="480" y="212" text-anchor="middle" fill="#1e3060" font-family="Share Tech Mono" font-size="8" id="pf3-status">VACANT</text>
+
+<rect x="330" y="282" width="300" height="46" rx="5" fill="#070e1e" stroke="#1a3460" stroke-width="2" id="pf2-box"/>
+<rect x="330" y="324" width="300" height="8" fill="url(#slpPF)"/>
+<text x="480" y="310" text-anchor="middle" fill="#ffcc00" font-family="Oswald" font-size="17" letter-spacing="3" id="pf2-lbl">PF 2</text>
+<text x="480" y="322" text-anchor="middle" fill="#1e3060" font-family="Share Tech Mono" font-size="8" id="pf2-status">VACANT</text>
+
+<rect x="330" y="407" width="300" height="48" rx="5" fill="#070e1e" stroke="#1a3460" stroke-width="2" id="pf1-box"/>
+<rect x="330" y="451" width="300" height="8" fill="url(#slpPF)"/>
+<text x="480" y="435" text-anchor="middle" fill="#ffcc00" font-family="Oswald" font-size="17" letter-spacing="3" id="pf1-lbl">PF 1</text>
+<text x="480" y="448" text-anchor="middle" fill="#1e3060" font-family="Share Tech Mono" font-size="8" id="pf1-status">VACANT</text>
+
+<polygon points="820,122 835,126 820,130" fill="#4a9eff" opacity=".6"/>
+<polygon points="140,122 155,126 140,130" fill="#4a9eff" opacity=".4"/>
+<polygon points="820,374 835,370 820,366" fill="#e07020" opacity=".4"/>
+<polygon points="140,374 125,370 140,366" fill="#e07020" opacity=".6"/>
+
+<polygon id="swA-dia" points="290,119 303,130 290,141 277,130" fill="#ffcc00" filter="url(#glow)"/>
+<text x="290" y="112" text-anchor="middle" fill="#666" font-family="Share Tech Mono" font-size="9">SW-A</text>
+<text x="290" y="158" text-anchor="middle" fill="#555" font-family="Share Tech Mono" font-size="7">ENTRY</text>
+<polygon id="swB-dia" points="660,119 673,130 660,141 647,130" fill="#ffcc00" filter="url(#glow)"/>
+<text x="660" y="112" text-anchor="middle" fill="#666" font-family="Share Tech Mono" font-size="9">SW-B</text>
+<text x="660" y="158" text-anchor="middle" fill="#555" font-family="Share Tech Mono" font-size="7">EXIT</text>
+<polygon id="swC-dia" points="290,359 303,370 290,381 277,370" fill="#ffcc00" filter="url(#glow)"/>
+<text x="290" y="352" text-anchor="middle" fill="#666" font-family="Share Tech Mono" font-size="9">SW-C</text>
+<text x="290" y="393" text-anchor="middle" fill="#555" font-family="Share Tech Mono" font-size="7">EXIT</text>
+<polygon id="swD-dia" points="660,359 673,370 660,381 647,370" fill="#ffcc00" filter="url(#glow)"/>
+<text x="660" y="352" text-anchor="middle" fill="#666" font-family="Share Tech Mono" font-size="9">SW-D</text>
+<text x="660" y="393" text-anchor="middle" fill="#555" font-family="Share Tech Mono" font-size="7">ENTRY</text>
+
+<g id="s1-grp" onclick="clickSignal('ML1')" style="cursor:pointer">
+  <line x1="52" y1="142" x2="52" y2="98" stroke="#444" stroke-width="2"/>
+  <rect x="40" y="84" width="24" height="24" rx="3" fill="#0a1428" stroke="#333" stroke-width="1"/>
+  <circle id="s1-lamp" cx="52" cy="96" r="9" fill="#ff3040" filter="url(#glow)"/>
+  <text x="52" y="100" text-anchor="middle" fill="#000" font-family="Share Tech Mono" font-size="8" font-weight="bold">S1</text>
+  <text x="52" y="78" text-anchor="middle" fill="#ffcc00" font-family="Share Tech Mono" font-size="8">▲CLICK</text>
+</g>
+<g id="s2-grp">
+  <line x1="908" y1="142" x2="908" y2="98" stroke="#444" stroke-width="2"/>
+  <rect x="896" y="84" width="24" height="24" rx="3" fill="#0a1428" stroke="#333" stroke-width="1"/>
+  <circle id="s2-lamp" cx="908" cy="96" r="8" fill="#ff3040" filter="url(#glow)"/>
+  <text x="908" y="100" text-anchor="middle" fill="#000" font-family="Share Tech Mono" font-size="7">S2</text>
+</g>
+<g id="s3-grp" onclick="clickSignal('ML2')" style="cursor:pointer">
+  <line x1="908" y1="358" x2="908" y2="404" stroke="#444" stroke-width="2"/>
+  <rect x="896" y="404" width="24" height="24" rx="3" fill="#0a1428" stroke="#333" stroke-width="1"/>
+  <circle id="s3-lamp" cx="908" cy="416" r="9" fill="#ff3040" filter="url(#glow)"/>
+  <text x="908" y="420" text-anchor="middle" fill="#000" font-family="Share Tech Mono" font-size="8" font-weight="bold">S3</text>
+  <text x="908" y="435" text-anchor="middle" fill="#ffcc00" font-family="Share Tech Mono" font-size="8">▼CLICK</text>
+</g>
+<g id="s4-grp">
+  <line x1="52" y1="358" x2="52" y2="404" stroke="#444" stroke-width="2"/>
+  <rect x="40" y="404" width="24" height="24" rx="3" fill="#0a1428" stroke="#333" stroke-width="1"/>
+  <circle id="s4-lamp" cx="52" cy="416" r="8" fill="#ff3040" filter="url(#glow)"/>
+  <text x="52" y="420" text-anchor="middle" fill="#000" font-family="Share Tech Mono" font-size="7">S4</text>
+</g>
+<circle id="s5" cx="325" cy="71" r="6" fill="#ff3040" stroke="#ddd" stroke-width="1"/>
+<text x="315" y="62" fill="#555" font-family="Share Tech Mono" font-size="7">S5</text>
+<circle id="s6" cx="635" cy="71" r="6" fill="#ff3040" stroke="#ddd" stroke-width="1"/>
+<text x="645" y="62" fill="#555" font-family="Share Tech Mono" font-size="7">S6</text>
+<circle id="s7" cx="325" cy="196" r="6" fill="#ff3040" stroke="#ddd" stroke-width="1"/>
+<text x="315" y="187" fill="#555" font-family="Share Tech Mono" font-size="7">S7</text>
+<circle id="s8" cx="635" cy="196" r="6" fill="#ff3040" stroke="#ddd" stroke-width="1"/>
+<text x="645" y="187" fill="#555" font-family="Share Tech Mono" font-size="7">S8</text>
+<circle id="s9" cx="635" cy="306" r="6" fill="#ff3040" stroke="#ddd" stroke-width="1"/>
+<text x="645" y="297" fill="#555" font-family="Share Tech Mono" font-size="7">S9</text>
+<circle id="s10" cx="325" cy="306" r="6" fill="#ff3040" stroke="#ddd" stroke-width="1"/>
+<text x="315" y="297" fill="#555" font-family="Share Tech Mono" font-size="7">S10</text>
+<circle id="s11" cx="635" cy="429" r="6" fill="#ff3040" stroke="#ddd" stroke-width="1"/>
+<text x="645" y="420" fill="#555" font-family="Share Tech Mono" font-size="7">S11</text>
+<circle id="s12" cx="325" cy="429" r="6" fill="#ff3040" stroke="#ddd" stroke-width="1"/>
+<text x="315" y="420" fill="#555" font-family="Share Tech Mono" font-size="7">S12</text>
+
+<text id="q1-txt" x="80" y="148" fill="#00e878" font-family="Share Tech Mono" font-size="9" opacity="0">■ WAITING</text>
+<text id="q2-txt" x="870" y="396" text-anchor="end" fill="#ff8800" font-family="Share Tech Mono" font-size="9" opacity="0">WAITING ■</text>
+
+<g id="trains-layer"></g>
+</svg>
+<div id="alert-ovl"></div>
+<div id="crash-banner">⚠ DERAILMENT ⚠<br><span style="font-size:.85rem;letter-spacing:2px">Set switches BEFORE giving signal!</span><br><span style="font-size:.75rem;letter-spacing:1px">Click Pause to reset</span></div>
+<div id="help-tip">
+  <strong style="color:var(--accent)">HOW TO OPERATE</strong><br>
+  1. Set SW-A / SW-D before signalling<br>
+  2. Click <span style="color:var(--red)">●</span> S1 or S3 to release train<br>
+  3. Set exit switch (SW-B / SW-C)<br>
+  4. Train departs at scheduled time
+</div>
+</div>
+
+<div id="right">
+  <div id="sw-section">
+    <div class="ptitle">⚙ SWITCHES</div>
+    <div class="sw-row">
+      <div class="sw-lbl">SW-A  ▶ UP ENTRY (left)</div>
+      <div class="sw-btns" id="sA-btns">
+        <div class="swb m on" onclick="setSw('A','main',this)">MAIN</div>
+        <div class="swb p" onclick="setSw('A','PF4',this)">PF4</div>
+        <div class="swb p" onclick="setSw('A','PF3',this)">PF3</div>
+      </div>
+    </div>
+    <div class="sw-row">
+      <div class="sw-lbl">SW-B  ◀ UP EXIT (right)</div>
+      <div class="sw-btns" id="sB-btns">
+        <div class="swb m on" onclick="setSw('B','main',this)">MAIN</div>
+        <div class="swb p" onclick="setSw('B','PF4',this)">PF4</div>
+        <div class="swb p" onclick="setSw('B','PF3',this)">PF3</div>
+      </div>
+    </div>
+    <div class="sw-row">
+      <div class="sw-lbl">SW-C  ▶ DN EXIT (left)</div>
+      <div class="sw-btns" id="sC-btns">
+        <div class="swb m on" onclick="setSw('C','main',this)">MAIN</div>
+        <div class="swb p" onclick="setSw('C','PF2',this)">PF2</div>
+        <div class="swb p" onclick="setSw('C','PF1',this)">PF1</div>
+      </div>
+    </div>
+    <div class="sw-row">
+      <div class="sw-lbl">SW-D  ◀ DN ENTRY (right)</div>
+      <div class="sw-btns" id="sD-btns">
+        <div class="swb m on" onclick="setSw('D','main',this)">MAIN</div>
+        <div class="swb p" onclick="setSw('D','PF2',this)">PF2</div>
+        <div class="swb p" onclick="setSw('D','PF1',this)">PF1</div>
+      </div>
+    </div>
+  </div>
+  <div id="sig-section">
+    <div class="ptitle">🚦 SIGNALS</div>
+    </div>
+</div>
+</div><div id="log"></div>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════════════════════
+const CFG = {
+  GSEC: 12,
+  SPD: { express:0.00095, passenger:0.00045, freight:0.00030 }, 
+  LEN: { express:56,  passenger:68, freight:82 },
+  COL: { express:'#00d4ff', passenger:'#00e878', freight:'#ff8800' },
+  PLAT_Y: { PF4:72, PF3:195, PF2:305, PF1:428 },
+  CRASH_DIST: 40,
+};
+
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+const S = {
+  time: 6*60, 
+  timeSpeed: 1,
+  trainSpeed: 1,
+  paused: false, collision: false,
+  score: 0, onTime: 0, delayed: 0, cleared: 0,
+  highScore: localStorage.getItem('sm_highScore') || 0,
+  entryGreen: { ML1:false, ML2:false },
+  sw: { A:'main', B:'main', C:'main', D:'main' },
+  platforms: { PF1:null, PF2:null, PF3:null, PF4:null },
+  ml1Queue: [], ml2Queue: [],
+  trains: [], nextId: 1,
+  blink: false, blinkT: 0,
+};
+
+// ═══════════════════════════════════════════════════════
+//  INFINITE TIMETABLE GENERATOR
+// ═══════════════════════════════════════════════════════
+const CYCLE_TPL = [
+  {name:'COMMUTER 1', type:'passenger', line:'ML2', ra:5, rd:25, plat:'PF1', halt:20},
+  {name:'COMMUTER 2', type:'passenger', line:'ML2', ra:12, rd:32, plat:'PF2', halt:20},
+  {name:'SUPERFAST',  type:'express',   line:'ML2', ra:18, rd:18, plat:null,  halt:0 },
+  {name:'HEAVY FREIGHT', type:'freight', line:'ML1', ra:35, rd:60, plat:'PF4', halt:25},
+  {name:'NIGHT MAIL',    type:'express', line:'ML1', ra:45, rd:45, plat:null,  halt:0 },
+  {name:'LOCAL PASS', type:'passenger', line:'ML1', ra:75, rd:95, plat:'PF3', halt:20},
+];
+
+const ML1_NAMES=['12901','14105','12051','22109','11401','12119','59001','12071'];
+const ML2_NAMES=['22113','11007','51909','GOODS','12073','22101','14116','12049'];
+let _cycleCount=0;
+let _ttNextId=1;
+let _nextCycleBase = 6 * 60; 
+
+const TT=[];
+
+function generateCycle(){
+  const cyc=_cycleCount++;
+  CYCLE_TPL.forEach(tpl=>{
+    const isML1=tpl.line==='ML1';
+    const pool=isML1?ML1_NAMES:ML2_NAMES;
+    const num=pool[cyc % pool.length];
+    const suffix=cyc>0?` C${cyc+1}`:'';
+    const name=`${num} ${tpl.name}${suffix}`;
+    const arr=_nextCycleBase+tpl.ra;
+    const dep=tpl.halt>0?arr+tpl.halt:arr;
+    const note=tpl.plat?`${tpl.plat} · ${tpl.halt} min halt`:'No halt · THROUGH';
+    const entry={
+      id:_ttNextId++,
+      name, type:tpl.type, line:tpl.line,
+      arr, dep, plat:tpl.plat, note,
+      active:false, passed:false, queued:false, spawned:false,
+    };
+    TT.push(entry);
+  });
+  _nextCycleBase += 120;
+}
+
+generateCycle();
+generateCycle();
+
+// ═══════════════════════════════════════════════════════
+//  PATH SYSTEM
+// ═══════════════════════════════════════════════════════
+function makePath(line, platTrack) {
+  if (line==='ML1') {
+    if (!platTrack) return [{x:-55,y:130},{x:80,y:130},{x:290,y:130},{x:660,y:130},{x:870,y:130},{x:1010,y:130}];
+    const py = CFG.PLAT_Y[platTrack];
+    return [{x:-55,y:130},{x:80,y:130},{x:290,y:130},{x:350,y:py},{x:480,y:py},{x:610,y:py},{x:660,y:130},{x:870,y:130},{x:1010,y:130}];
+  } else { 
+    if (!platTrack) return [{x:1010,y:370},{x:870,y:370},{x:660,y:370},{x:290,y:370},{x:80,y:370},{x:-55,y:370}];
+    const py = CFG.PLAT_Y[platTrack];
+    return [{x:1010,y:370},{x:870,y:370},{x:660,y:370},{x:610,y:py},{x:480,y:py},{x:350,y:py},{x:290,y:370},{x:80,y:370},{x:-55,y:370}];
+  }
+}
+
+function pathLen(path) {
+  let d=0;
+  for(let i=1;i<path.length;i++){
+    const dx=path[i].x-path[i-1].x, dy=path[i].y-path[i-1].y;
+    d+=Math.sqrt(dx*dx+dy*dy);
+  }
+  return d;
+}
+
+function pathAt(path,t) {
+  const tot=pathLen(path);
+  let tgt=t*tot, acc=0;
+  for(let i=1;i<path.length;i++){
+    const dx=path[i].x-path[i-1].x, dy=path[i].y-path[i-1].y;
+    const seg=Math.sqrt(dx*dx+dy*dy);
+    if(acc+seg>=tgt){
+      const f=(tgt-acc)/seg;
+      return{x:path[i-1].x+dx*f, y:path[i-1].y+dy*f, ang:Math.atan2(dy,dx)*180/Math.PI};
+    }
+    acc+=seg;
+  }
+  const l=path[path.length-1];
+  return{x:l.x, y:l.y, ang:0};
+}
+
+function haltT(path) {
+  const tot=pathLen(path);
+  let acc=0;
+  for(let i=1;i<path.length;i++){
+    const dx=path[i].x-path[i-1].x, dy=path[i].y-path[i-1].y;
+    const seg=Math.sqrt(dx*dx+dy*dy);
+    const passes = (path[i-1].x<=480&&path[i].x>=480)||(path[i-1].x>=480&&path[i].x<=480);
+    if(passes && Math.abs(dx)>0.1){
+      const frac=Math.abs(480-path[i-1].x)/Math.abs(dx);
+      return (acc+seg*frac)/tot;
+    }
+    acc+=seg;
+  }
+  return 0.5;
+}
+
+function entryRoute(line) {
+  const sw = line==='ML1' ? S.sw.A : S.sw.D;
+  return sw==='main' ? null : sw;
+}
+function exitOk(tr) {
+  if (!tr.haltAt) return true;
+  const sw = tr.line==='ML1' ? S.sw.B : S.sw.C;
+  return sw === tr.haltAt;
+}
+
+// ═══════════════════════════════════════════════════════
+//  SIGNALS
+// ═══════════════════════════════════════════════════════
+const SIG_MAP = {
+  S1:{el:'s1-lamp',lbl:'ML1 Entry',click:true}, S2:{el:'s2-lamp',lbl:'ML1 Exit',click:false},
+  S3:{el:'s3-lamp',lbl:'ML2 Entry',click:true}, S4:{el:'s4-lamp',lbl:'ML2 Exit',click:false},
+  S5:{el:'s5',lbl:'PF4 App',click:false}, S6:{el:'s6',lbl:'PF4 Exit',click:false},
+  S7:{el:'s7',lbl:'PF3 App',click:false}, S8:{el:'s8',lbl:'PF3 Exit',click:false},
+  S9:{el:'s9',lbl:'PF2 App',click:false}, S10:{el:'s10',lbl:'PF2 Exit',click:false},
+  S11:{el:'s11',lbl:'PF1 App',click:false}, S12:{el:'s12',lbl:'PF1 Exit',click:false},
+};
+const SIG_C = { red:'#ff3040', green:'#00ff88', yellow:'#ffcc00' };
+const SIG_G = { red:'0 0 7px #ff3040', green:'0 0 7px #00ff88', yellow:'0 0 7px #ffcc00' };
+const sigSt = {};
+Object.keys(SIG_MAP).forEach(k=>sigSt[k]='red');
+
+function setSig(id,col){
+  if(sigSt[id]===col) return;
+  sigSt[id]=col;
+  const el=document.getElementById(SIG_MAP[id].el);
+  if(!el) return;
+  el.setAttribute('fill',SIG_C[col]);
+  el.style.filter=`drop-shadow(${SIG_G[col]})`;
+}
+
+function clickSignal(line) {
+  if(S.collision) return;
+  const key = line==='ML1'?'ml1':'ml2';
+  S.entryGreen[key] = !S.entryGreen[key];
+  setSig(line==='ML1'?'S1':'S3', S.entryGreen[key]?'green':'red');
+  addLog(`Signal ${line==='ML1'?'S1':'S3'} → ${S.entryGreen[key]?'GREEN ▶ (train cleared)':'RED ■'}`, S.entryGreen[key]?'ok':'warn');
+}
+
+function autoSignals(){
+  setSig('S2', S.trains.some(t=>t.line==='ML1'&&!t.cleared&&t.pathPos>0.78)?'yellow':'green');
+  setSig('S4', S.trains.some(t=>t.line==='ML2'&&!t.cleared&&t.pathPos>0.78)?'yellow':'green');
+  const pfSig={ PF4:{a:'S5',x:'S6'}, PF3:{a:'S7',x:'S8'}, PF2:{a:'S9',x:'S10'}, PF1:{a:'S11',x:'S12'} };
+  for(const [pf,sigs] of Object.entries(pfSig)){
+    const occ=S.platforms[pf];
+    if(occ){
+      setSig(sigs.a,'red');
+      const tr=S.trains.find(t=>t.id===occ);
+      setSig(sigs.x, tr&&tr.halted ? (exitOk(tr)?'green':'yellow') : 'red');
+    } else {
+      setSig(sigs.a,'green');
+      setSig(sigs.x,'red');
+    }
+  }
+}
+
+function buildSigPanel(){
+  let h='<div class="ptitle">🚦 SIGNALS</div>';
+  for(const [id,info] of Object.entries(SIG_MAP)){
+    const c=sigSt[id];
+    const cls=info.click?'sig-row clickable':'sig-row';
+    const handler=info.click?(id==='S1'?`onclick="clickSignal('ML1')"`:id==='S3'?`onclick="clickSignal('ML2')"`:''): '';
+    h+=`<div class="${cls}" ${handler}><div class="slamp s${c[0]}"></div><strong>${id}</strong><span>${info.lbl}</span></div>`;
+  }
+  document.getElementById('sig-section').innerHTML=h;
+}
+
+// ═══════════════════════════════════════════════════════
+//  SWITCHES
+// ═══════════════════════════════════════════════════════
+function setSw(sw, val, btn) {
+  S.sw[sw]=val;
+  btn.closest('.sw-btns').querySelectorAll('.swb').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  drawTracks();
+  autoSignals(); 
+  addLog(`SW-${sw} → ${val}`,'info');
+}
+
+const TRK_LIT='#4a9eff', TRK_DIM='#132035', TRK_DN='#c06010', TRK_DN_DIM='#1e1005';
+
+function drawTracks(){
+  const ml1Main = S.sw.A==='main' && S.sw.B==='main';
+  setTrk('p-ml1-thru', ml1Main ? TRK_LIT : TRK_DIM);
+  setTrk('p-ml1-pf4', (S.sw.A==='PF4' || S.sw.B==='PF4') ? TRK_LIT : TRK_DIM);
+  setTrk('p-ml1-pf3', (S.sw.A==='PF3' || S.sw.B==='PF3') ? TRK_LIT : TRK_DIM);
+  
+  const ml2Main = S.sw.D==='main' && S.sw.C==='main';
+  setTrk('p-ml2-thru', ml2Main ? TRK_DN : TRK_DN_DIM);
+  setTrk('p-ml2-pf2', (S.sw.D==='PF2' || S.sw.C==='PF2') ? TRK_DN : TRK_DN_DIM);
+  setTrk('p-ml2-pf1', (S.sw.D==='PF1' || S.sw.C==='PF1') ? TRK_DN : TRK_DN_DIM);
+  
+  const swDiaYellow='#ffcc00';
+  setDia('swA-dia', S.sw.A!=='main'?swDiaYellow:'#ffcc00');
+  setDia('swB-dia', S.sw.B!=='main'?swDiaYellow:'#ffcc00');
+  setDia('swC-dia', S.sw.C!=='main'?swDiaYellow:'#ffcc00');
+  setDia('swD-dia', S.sw.D!=='main'?swDiaYellow:'#ffcc00');
+}
+function setTrk(id,c){const e=document.getElementById(id);if(e)e.setAttribute('stroke',c);}
+function setDia(id,c){const e=document.getElementById(id);if(e)e.setAttribute('fill',c);}
+
+// ═══════════════════════════════════════════════════════
+//  PLATFORM VISUALS
+// ═══════════════════════════════════════════════════════
+function setPlatViz(pf, state) {
+  const n=pf.replace('PF','');
+  const box=document.getElementById(`pf${n}-box`);
+  const lbl=document.getElementById(`pf${n}-lbl`);
+  const sts=document.getElementById(`pf${n}-status`);
+  if(!box) return;
+  if(state==='free'){
+    box.setAttribute('fill','#070e1e'); box.setAttribute('stroke','#1a3460');
+    if(sts){sts.textContent='VACANT'; sts.setAttribute('fill','#1e3060');}
+    if(lbl) lbl.setAttribute('fill','#ffcc00');
+  } else if(state==='occupied'){
+    box.setAttribute('fill','#0a2212'); box.setAttribute('stroke','#00e878');
+    if(lbl) lbl.setAttribute('fill','#00e878');
+  } else if(state==='warn') {
+    box.setAttribute('fill', S.blink?'#2a1200':'#1a0a00');
+    box.setAttribute('stroke', S.blink?'#ff8800':'#662200');
+    if(sts){sts.textContent='EXIT SW!'; sts.setAttribute('fill','#ff8800');}
+    if(lbl) lbl.setAttribute('fill', S.blink?'#ffaa00':'#ff6600');
+  }
+}
+
+function updatePlatViz(){
+  for(const pf of ['PF1','PF2','PF3','PF4']){
+    const occ=S.platforms[pf];
+    if(!occ){ setPlatViz(pf,'free'); continue; }
+    const tr=S.trains.find(t=>t.id===occ);
+    if(!tr){ setPlatViz(pf,'free'); continue; }
+    if(tr.halted && S.time>=tr.tt.dep && !exitOk(tr)){
+      setPlatViz(pf,'warn');
+      const sts=document.getElementById(`pf${pf.replace('PF','')}-status`);
+      if(sts) sts.textContent=tr.name.slice(0,10)+'…';
+    } else {
+      setPlatViz(pf,'occupied');
+      const sts=document.getElementById(`pf${pf.replace('PF','')}-status`);
+      if(sts) sts.textContent=tr.name.slice(0,12);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  TIMETABLE RENDER
+// ═══════════════════════════════════════════════════════
+function renderTT(){
+  const now=S.time;
+  const passed  = TT.filter(t=>t.passed).slice(-2);
+  const current = TT.filter(t=>!t.passed);
+  const visible = [...passed, ...current].slice(0, 18);
+
+  document.getElementById('tt-list').innerHTML=visible.map(t=>{
+    const state=t.passed?'passed':t.active?'active':t.queued?'waiting':'';
+    const tClass={express:'te',passenger:'tp',freight:'tf'}[t.type];
+    const tIcon={express:'▶▶',passenger:'●',freight:'◆'}[t.type];
+    const dir=t.line==='ML1'?'⟶ UP':'⟵ DN';
+    const plStr=t.plat||'THROUGH';
+    const due=!t.passed&&!t.active&&!t.queued&&now>=t.arr-3?'⚠ DUE':'';
+    const wt=t.queued&&!t.spawned?'⏳ AT SIGNAL':'';
+    const run=t.active&&!t.queued?'▶ RUNNING':'';
+    const done=t.passed?'✔':'';
+    
+    const isThrough=!t.plat;
+    const timeStr=isThrough
+      ?`<span class="tt-time">${fmt(t.arr)}</span> <span style="color:var(--dim);font-size:0.65rem">THROUGH</span>`
+      :`<span style="color:var(--dim);font-size:0.65rem">ARR</span> <span class="tt-time">${fmt(t.arr)}</span> <span style="color:var(--dim);font-size:0.65rem">DEP</span> <span class="tt-time" style="color:var(--amber)">${fmt(t.dep)}</span>`;
+    return `<div class="ttr ${state}">
+      <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${timeStr}</div>
+      <span class="tt-name">${t.name}</span>
+      <span class="tt-meta"><span class="${tClass}">${tIcon}</span> ${dir} · ${plStr}</span>
+      <span class="tt-meta" style="display:flex;gap:4px;flex-wrap:wrap;color:${t.passed?'#3a7a4a':t.queued?'#cc8800':'#4a6a8a'}">${done}${wt}${run}${due}</span>
+    </div>`;
+  }).join('');
+}
+
+function queueTrain(tt){
+  tt.queued=true;
+  (tt.line==='ML1'?S.ml1Queue:S.ml2Queue).push(tt);
+  addLog(`📋 ${tt.name} waiting at entry signal (${tt.line})${tt.plat?' — scheduled '+tt.plat:''}`, 'info');
+  updateQueueHUD();
+}
+
+function updateQueueHUD(){
+  const q1=S.ml1Queue.filter(t=>!t.spawned).length;
+  const q2=S.ml2Queue.filter(t=>!t.spawned).length;
+  const t1=document.getElementById('q1-txt');
+  const t2=document.getElementById('q2-txt');
+  if(t1){t1.setAttribute('opacity',q1?1:0); t1.textContent=`■ ${q1} WAITING`;}
+  if(t2){t2.setAttribute('opacity',q2?1:0); t2.textContent=`${q2} WAITING ■`;}
+}
+
+function spawnTrain(tt){
+  const trackPlat = entryRoute(tt.line);
+  const willHalt  = trackPlat && tt.type !== 'express';
+
+  if(trackPlat && S.platforms[trackPlat]){
+    const existing = S.trains.find(t=>t.id===S.platforms[trackPlat]);
+    addLog(`⚠ WRONG SWITCH — ${tt.name} → occupied ${trackPlat}!`, 'err');
+    const path = makePath(tt.line, trackPlat);
+    const dummyTr = {
+      id:S.nextId++, tt, name:tt.name, type:tt.type, line:tt.line,
+      trackPlat, haltAt:willHalt?trackPlat:null, path,
+      pathPos:0.05, ht:-1, halted:false, cleared:false,
+      color:CFG.COL[tt.type], len:CFG.LEN[tt.type], spd:CFG.SPD[tt.type],
+    };
+    S.trains.push(dummyTr);
+    createTrainSVG(dummyTr);
+    tt.active=true; tt.spawned=true; tt.queued=false;
+    setTimeout(()=>{
+      const posTr = pathAt(dummyTr.path, dummyTr.pathPos);
+      triggerCrash(existing||dummyTr, dummyTr, posTr.x, CFG.PLAT_Y[trackPlat]||200);
+    }, 300);
+    return;
+  }
+
+  const path = makePath(tt.line, trackPlat);
+  const ht   = willHalt ? haltT(path) : -1;
+
+  if(tt.plat && tt.plat !== trackPlat){
+    addLog(`⚠ ${tt.name} routed to ${trackPlat||'MAIN'} — timetable says ${tt.plat}! (−30 pts)`, 'warn');
+    S.score = Math.max(0, S.score-30);
+  }
+  if(tt.plat && !trackPlat && tt.type!=='express'){
+    addLog(`⚠ ${tt.name} passing through — missed halt at ${tt.plat}! (−50 pts)`, 'err');
+    S.score = Math.max(0, S.score-50);
+  }
+
+  const tr = {
+    id:S.nextId++, tt, name:tt.name, type:tt.type, line:tt.line,
+    trackPlat, haltAt:willHalt?trackPlat:null, path,
+    pathPos:0, ht, halted:false, cleared:false,
+    color:CFG.COL[tt.type], len:CFG.LEN[tt.type], spd:CFG.SPD[tt.type],
+    exitWarnT: -999,
+  };
+  S.trains.push(tr);
+  createTrainSVG(tr);
+  tt.active=true; tt.spawned=true; tt.queued=false;
+  (tt.line==='ML1'?S.ml1Queue:S.ml2Queue).splice(0,1);
+  const key=tt.line==='ML1'?'ml1':'ml2';
+  S.entryGreen[key]=false;
+  setSig(tt.line==='ML1'?'S1':'S3','red');
+  addLog(`▶ ${tr.name} CLEARED — ${tr.line}${tr.trackPlat?' → '+tr.trackPlat:' (through)'}`,
+         tr.type==='express'?'info':tr.type==='freight'?'warn':'ok');
+  updateQueueHUD();
+}
+
+// ═══════════════════════════════════════════════════════
+//  TRAIN SVG
+// ═══════════════════════════════════════════════════════
+function createTrainSVG(tr){
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+  g.id=`tr-${tr.id}`;
+  g.setAttribute('filter','url(#glow)');
+  const h=tr.len/2;
+  const cabDir = tr.line==='ML1'?-1:1;
+  const cabX = cabDir*(h+5);
+  g.innerHTML=`
+    <rect x="${-h}" y="-7" width="${tr.len}" height="14" rx="4" fill="${tr.color}" opacity=".93"/>
+    <rect x="${cabX-4}" y="-6" width="10" height="12" rx="2" fill="${tr.color}" filter="url(#glow2)"/>
+    <rect x="${-h+2}" y="-2" width="${tr.len-4}" height="4" rx="1" fill="#000" opacity=".25"/>
+    <text x="0" y="4" text-anchor="middle" fill="#000" font-family="Rajdhani" font-weight="700" font-size="8" letter-spacing=".5">${tr.name.slice(0,10)}</text>
+  `;
+  document.getElementById('trains-layer').appendChild(g);
+}
+function moveTrainSVG(tr){
+  const p=pathAt(tr.path,tr.pathPos);
+  const g=document.getElementById(`tr-${tr.id}`);
+  if(g) g.setAttribute('transform',`translate(${p.x},${p.y}) rotate(${p.ang})`);
+}
+function removeTrainSVG(tr){
+  const g=document.getElementById(`tr-${tr.id}`);
+  if(g) g.remove();
+}
+
+// ═══════════════════════════════════════════════════════
+//  FIRE ANIMATION
+// ═══════════════════════════════════════════════════════
+function showFire(x,y){
+  const old=document.getElementById('fire-fx');
+  if(old) old.remove();
+  const ns='http://www.w3.org/2000/svg';
+  const g=document.createElementNS(ns,'g');
+  g.id='fire-fx';
+  g.setAttribute('transform',`translate(${x},${y})`);
+  g.setAttribute('filter','url(#fireglow)');
+
+  function anm(el,attr,vals,dur,begin='0s'){
+    const a=document.createElementNS(ns,'animate');
+    a.setAttribute('attributeName',attr);
+    a.setAttribute('values',vals);
+    a.setAttribute('dur',dur+'s');
+    a.setAttribute('begin',begin);
+    a.setAttribute('repeatCount','indefinite');
+    el.appendChild(a);
+  }
+
+  const glow=document.createElementNS(ns,'ellipse');
+  glow.setAttribute('cx','0'); glow.setAttribute('cy','4');
+  glow.setAttribute('rx','42'); glow.setAttribute('ry','10');
+  glow.setAttribute('fill','#ff4400'); glow.setAttribute('opacity','.35');
+  anm(glow,'rx','42;52;36;46;42','0.3');
+  anm(glow,'opacity','.35;.55;.25;.45;.35','0.3');
+  g.appendChild(glow);
+
+  const flames=[
+    [-24, 22,'#ff2200','#ff7700',0.22,'0s'],
+    [-13, 30,'#ff4400','#ffaa00',0.18,'0.04s'],
+    [ -2, 38,'#ff5500','#ffcc00',0.20,'0.02s'],
+    [  9, 34,'#ff3300','#ff9900',0.24,'0.06s'],
+    [ 20, 24,'#ff2200','#ff6600',0.21,'0.03s'],
+    [ -7, 18,'#ffaa00','#ffee00',0.16,'0.07s'],
+    [  5, 26,'#ff4400','#ffbb00',0.19,'0.01s'],
+    [-18, 14,'#ff3300','#ff8800',0.17,'0.05s'],
+    [ 16, 16,'#ff5500','#ffdd00',0.23,'0.08s'],
+  ];
+  flames.forEach(([cx,ry,c1,c2,dur,begin])=>{
+    const e=document.createElementNS(ns,'ellipse');
+    e.setAttribute('cx',cx); e.setAttribute('cy',-(ry*.55));
+    e.setAttribute('rx',Math.max(5,ry*.38)); e.setAttribute('ry',ry);
+    e.setAttribute('fill',c1); e.setAttribute('opacity','.9');
+    const ryH=Math.round(ry*1.35), ryL=Math.round(ry*.68);
+    anm(e,'ry',`${ry};${ryH};${ryL};${Math.round(ry*1.15)};${ry}`,dur,begin);
+    const cy=-(ry*.55), cyH=-(ry*.8), cyL=-(ry*.4);
+    anm(e,'cy',`${cy};${cyH};${cyL};${-(ry*.68)};${cy}`,dur,begin);
+    anm(e,'fill',`${c1};${c2};${c1};#ffff00;${c1}`,dur*1.4+'',begin);
+    anm(e,'opacity','.9;1;.72;.95;.9',dur*.8+'',begin);
+    g.appendChild(e);
+  });
+
+  for(let i=0;i<8;i++){
+    const sp=document.createElementNS(ns,'circle');
+    const sx=(i-4)*11+Math.sin(i)*4;
+    const sy=-30-i*7;
+    sp.setAttribute('cx',sx); sp.setAttribute('cy',sy);
+    sp.setAttribute('r','2');
+    sp.setAttribute('fill',i%2===0?'#ffee00':'#ff8800');
+    anm(sp,'cy',`${sy};${sy-28};${sy}`, (0.35+i*.07)+'');
+    anm(sp,'opacity','1;0;1',(0.35+i*.07)+'');
+    anm(sp,'r','2;1;2',(0.35+i*.07)+'');
+    g.appendChild(sp);
+  }
+
+  const smokeC=['#606060','#505050','#404040','#303030'];
+  for(let i=0;i<5;i++){
+    const s=document.createElementNS(ns,'ellipse');
+    const sx=(i-2)*14; const sy=-52-i*14;
+    s.setAttribute('cx',sx); s.setAttribute('cy',sy);
+    s.setAttribute('rx',String(6+i*3)); s.setAttribute('ry',String(5+i*2));
+    s.setAttribute('fill',smokeC[Math.min(i,3)]); s.setAttribute('opacity',String(.45-i*.07));
+    anm(s,'cy',`${sy};${sy-12};${sy}`,(0.7+i*.1)+'');
+    anm(s,'rx',`${6+i*3};${8+i*4};${5+i*2};${7+i*3};${6+i*3}`,(0.5+i*.08)+'');
+    anm(s,'opacity',`${.45-i*.07};${.6-i*.08};${.3-i*.06};${.45-i*.07}`,'.6');
+    g.appendChild(s);
+  }
+
+  document.getElementById('trains-layer').appendChild(g);
+}
+function hideFire(){
+  const f=document.getElementById('fire-fx'); if(f) f.remove();
+}
+
+// ═══════════════════════════════════════════════════════
+//  COLLISION / CRASH
+// ═══════════════════════════════════════════════════════
+function checkCollisions(){
+  const active=S.trains.filter(t=>!t.cleared);
+  for(let i=0;i<active.length;i++){
+    for(let j=i+1;j<active.length;j++){
+      const a=active[i],b=active[j];
+      const pa=pathAt(a.path,a.pathPos), pb=pathAt(b.path,b.pathPos);
+      const dist=Math.sqrt((pa.x-pb.x)**2+(pa.y-pb.y)**2);
+      if(dist<CFG.CRASH_DIST){
+        const mx=(pa.x+pb.x)/2, my=(pa.y+pb.y)/2;
+        triggerCrash(a,b,mx,my); return;
+      }
+    }
+  }
+}
+
+function triggerCrash(a,b,fx,fy){
+  if(S.collision) return;
+  S.paused=true; S.collision=true;
+  showFire(fx,fy);
+  document.getElementById('crash-banner').style.display='block';
+  document.getElementById('alert-ovl').style.display='block';
+  addLog(`💥 CRASH: ${a.name} × ${b.name} — Check switch positions before signalling!`,'err');
+  S.score=Math.max(0,S.score-500);
+  updateTop();
+}
+
+// ═══════════════════════════════════════════════════════
+//  GAME LOOP
+// ═══════════════════════════════════════════════════════
+let lastTs=null;
+
+function loop(ts){
+  if(!lastTs) lastTs=ts;
+  const dt=(ts-lastTs)/1000; lastTs=ts;
+
+  if(!S.paused&&!S.collision){
+    
+    const time_dt = dt * CFG.GSEC * S.timeSpeed;
+    const train_dt = dt * CFG.GSEC * S.trainSpeed;
+    
+    S.time += time_dt / 60;
+
+    S.blinkT+=dt;
+    if(S.blinkT>0.45){S.blink=!S.blink;S.blinkT=0;}
+
+    TT.forEach(tt=>{
+      if(!tt.queued&&!tt.active&&!tt.passed&&!tt.spawned&&S.time>=tt.arr)
+        queueTrain(tt);
+    });
+
+    if(S.time >= _nextCycleBase - 30){
+      generateCycle();
+    }
+
+    for(const line of ['ML1','ML2']){
+      const key=line==='ML1'?'ml1':'ml2';
+      if(!S.entryGreen[key]) continue;
+      const queue=line==='ML1'?S.ml1Queue:S.ml2Queue;
+      const next=queue.find(t=>!t.spawned);
+      if(!next) continue;
+      const entryBusy=S.trains.some(t=>t.line===line&&!t.cleared&&t.pathPos<0.12);
+      if(entryBusy){
+        addLog(`⚠ ${line} entry occupied — wait before signalling!`,'warn');
+        S.entryGreen[key]=false;
+        setSig(line==='ML1'?'S1':'S3','red');
+        continue;
+      }
+      spawnTrain(next);
+    }
+
+    S.trains.forEach(tr=>{
+      if(tr.cleared) return;
+
+      if(tr.halted){
+        if(S.time>=tr.tt.dep){
+          if(!exitOk(tr)){
+            if(S.time-tr.exitWarnT>3){
+              const sw=tr.line==='ML1'?'SW-B':'SW-C';
+              addLog(`⚠ ${tr.name} ready to depart ${tr.haltAt} — set ${sw} → ${tr.haltAt}!`,'err');
+              tr.exitWarnT=S.time;
+            }
+            return;
+          }
+          tr.halted=false;
+          S.platforms[tr.haltAt]=null;
+          const delay=Math.max(0,S.time-tr.tt.dep);
+          if(delay>4){S.delayed++;S.score=Math.max(0,S.score-40);}
+          else{S.onTime++;S.score+=100;}
+          addLog(`✔ ${tr.name} departed ${tr.haltAt}${delay>2?' (+'+Math.round(delay)+'min LATE)':' on time'}`,'ok');
+          tr.tt.active=false;
+          updateTop(); renderTT();
+        }
+        return;
+      }
+
+      const prev=tr.pathPos;
+      tr.pathPos += tr.spd * train_dt;
+
+      if(tr.haltAt && tr.ht>0 && tr.pathPos>=tr.ht && prev<tr.ht){
+        tr.pathPos=tr.ht;
+        tr.halted=true;
+        S.platforms[tr.haltAt]=tr.id;
+        const delay=Math.max(0,S.time-tr.tt.arr);
+        if(delay>5) addLog(`⏱ ${tr.name} late to ${tr.haltAt} by ${Math.round(delay)}min`,'warn');
+        addLog(`🛑 ${tr.name} halted at ${tr.haltAt} (departs ${fmt(tr.tt.dep)})`,'ok');
+        moveTrainSVG(tr);
+        return;
+      }
+
+      if(tr.pathPos>=1){
+        tr.cleared=true;
+        removeTrainSVG(tr);
+        S.cleared++;
+        if(!tr.haltAt) S.score+=40;
+        tr.tt.passed=true; tr.tt.active=false;
+        addLog(`◼ ${tr.name} cleared station`,'dim');
+        updateTop(); renderTT();
+        return;
+      }
+
+      moveTrainSVG(tr);
+    });
+
+    autoSignals();
+    buildSigPanel();
+    checkCollisions();
+    updatePlatViz();
+    updateTop();
+    renderTT();
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// ═══════════════════════════════════════════════════════
+//  UI HELPERS & LISTENERS
+// ═══════════════════════════════════════════════════════
+function fmt(m){
+  const h=Math.floor(m/60)%24, mn=Math.floor(m%60);
+  return `${String(h).padStart(2,'0')}:${String(mn).padStart(2,'0')}`;
+}
+function updateTop(){
+  if (S.score > S.highScore) {
+    S.highScore = S.score;
+    localStorage.setItem('sm_highScore', S.highScore);
+  }
+  document.getElementById('clock').textContent=fmt(S.time);
+  document.getElementById('score-v').textContent=S.score;
+  document.getElementById('hi-v').textContent=S.highScore;
+  document.getElementById('ot-v').textContent=S.onTime;
+  document.getElementById('dl-v').textContent=S.delayed;
+  document.getElementById('cl-v').textContent=S.cleared;
+}
+function addLog(msg,type='info'){
+  const p=document.getElementById('log');
+  const d=document.createElement('div');
+  d.className=`ll ${type}`;
+  d.textContent=`[${fmt(S.time)}] ${msg}`;
+  p.prepend(d);
+  if(p.children.length>80) p.removeChild(p.lastChild);
+}
+
+document.getElementById('time-spd-btn').addEventListener('click',()=>{
+  S.timeSpeed = S.timeSpeed === 1 ? 2 : S.timeSpeed === 2 ? 4 : 1;
+  document.getElementById('time-spd-btn').textContent = `⏱ Time: ${S.timeSpeed}×`;
+  addLog(`Game Clock Speed → ${S.timeSpeed}×`,'dim');
+});
+
+document.getElementById('train-spd-btn').addEventListener('click',()=>{
+  S.trainSpeed = S.trainSpeed === 1 ? 2 : S.trainSpeed === 2 ? 4 : 1;
+  document.getElementById('train-spd-btn').textContent = `🚆 Train: ${S.trainSpeed}×`;
+  addLog(`Train Movement Speed → ${S.trainSpeed}×`,'dim');
+});
+
+document.getElementById('pause-btn').addEventListener('click',()=>{
+  if(S.collision){
+    S.collision=false; S.paused=false;
+    document.getElementById('crash-banner').style.display='none';
+    document.getElementById('alert-ovl').style.display='none';
+    hideFire();
+    S.trains.forEach(t=>{
+      if(!t.cleared){ t.cleared=true; removeTrainSVG(t);
+        if(t.haltAt&&S.platforms[t.haltAt]===t.id) S.platforms[t.haltAt]=null;
+      }
+    });
+    TT.forEach(t=>{ if(t.active){t.active=false;t.spawned=false;t.queued=false;} });
+    S.ml1Queue.length=0; S.ml2Queue.length=0;
+    addLog('⚠ Crash cleared. All trains removed. Check switches before signalling!','warn');
+    buildSigPanel(); renderTT(); updatePlatViz(); return;
+  }
+  S.paused=!S.paused;
+  document.getElementById('pause-btn').textContent=S.paused?'▶ Resume':'⏸ Pause';
+});
+
+setTimeout(()=>{ const h=document.getElementById('help-tip'); if(h) h.style.display='none'; }, 20000);
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+drawTracks();
+renderTT();
+buildSigPanel();
+autoSignals();
+updateTop();
+
+// Pre-fill name if it exists in local storage
+const savedName = localStorage.getItem('sm_playerName');
+if(savedName) document.getElementById('player-name').value = savedName;
+
+// ── START GAME LISTENER ──
+document.getElementById('start-game-btn').addEventListener('click', () => {
+  const nameInput = document.getElementById('player-name').value.trim();
+  const playerName = nameInput ? nameInput : 'Dispatcher';
+  
+  // Save name to local storage
+  localStorage.setItem('sm_playerName', playerName);
+  
+  // Hide the login screen
+  document.getElementById('login-screen').style.display = 'none';
+  
+  addLog(`Welcome to the control board, ${playerName}. Shift begins!`, 'ok');
+  addLog('▶ UP LINE (ML1) trains enter from the LEFT','info');
+  addLog('◀ DN LINE (ML2) trains enter from the RIGHT','info');
+  
+  // Reset the time stamp and start the game loop only after clicking start
+  lastTs = performance.now();
+  requestAnimationFrame(loop);
+});
+
+</script>
+</body>
+</html>
